@@ -45,11 +45,13 @@ class SensorManager(private val context: Context, private val scope: CoroutineSc
     private val _value = MutableStateFlow<Int?>(null)
     private val _warming = MutableStateFlow(false)
     private val _name = MutableStateFlow<String?>(null)
+    private val _calibrated = MutableStateFlow(false)
     val state: StateFlow<State> = _state
     val found: StateFlow<List<Found>> = _found
     val value: StateFlow<Int?> = _value
     val warmingUp: StateFlow<Boolean> = _warming
     val deviceName: StateFlow<String?> = _name
+    val isCalibrated: StateFlow<Boolean> = _calibrated
 
     /** Called with every smoothed reading once the sensor is warm. */
     var onReading: ((Int) -> Unit)? = null
@@ -60,6 +62,7 @@ class SensorManager(private val context: Context, private val scope: CoroutineSc
 
     private val lines = LineBuffer()
     private val smoother = Smoother()
+    private var baseline: Int? = prefs.getInt("sensor.baseline", -1).takeIf { it >= 0 }.also { _calibrated.value = it != null }
     private val lock = Any()
 
     private var link: Job? = null
@@ -281,11 +284,31 @@ class SensorManager(private val context: Context, private val scope: CoroutineSc
         val average: Int
         val ready: Boolean
         synchronized(lock) {
-            average = smoother.add(number)
+            average = shown(smoother.add(number))
             ready = smoother.ready
             _value.value = average
         }
         if (ready) onReading?.invoke(average)
+    }
+
+    // Demo readings are made up, so calibration doesn't apply to them.
+    private fun shown(raw: Int) = if (_state.value == State.Demo) raw else calibrated(raw, baseline)
+
+    /** Call in clean, fresh air once the sensor is warm. Returns false when there is no steady reading yet. */
+    fun calibrate(): Boolean = synchronized(lock) {
+        if (_state.value != State.Connected || !smoother.ready) return false
+        baseline = smoother.average
+        prefs.edit().putInt("sensor.baseline", smoother.average).apply()
+        _calibrated.value = true
+        _value.value = shown(smoother.average)
+        true
+    }
+
+    fun resetCalibration() = synchronized(lock) {
+        baseline = null
+        prefs.edit().remove("sensor.baseline").apply()
+        _calibrated.value = false
+        if (smoother.ready) _value.value = shown(smoother.average)
     }
 
     fun hasPermission(): Boolean {

@@ -133,6 +133,17 @@ private fun SensorSection(model: AppModel, requestBluetooth: (then: () -> Unit) 
                 Text(value?.toString() ?: "–", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (state == SensorManager.State.Connected) {
+            val calibrated by sensor.isCalibrated.collectAsState()
+            var notReady by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { notReady = !sensor.calibrate() }) { Text("Calibrate in clean air") }
+                if (calibrated) TextButton(onClick = { sensor.resetCalibration() }) { Text("Reset") }
+            }
+            Text(if (notReady) "Wait for a steady reading first." else if (calibrated) "Calibrated: clean air now reads about $CLEAN_AIR."
+                else "Go outside or open a window, wait a few minutes after power-on, then tap. Do this once in a while.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         SwitchRow("Demo sensor", state == SensorManager.State.Demo) { if (it) sensor.startDemo() else sensor.stopDemo() }
         Text("Works with an HC-05 (pair it in Android Settings first, PIN 1234 or 0000) or an HM-10 (Bluetooth LE). Demo plays made-up readings so you can show the app without the device.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

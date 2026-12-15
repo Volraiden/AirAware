@@ -52,6 +52,13 @@ class AppModel(private val app: Application) {
     val useLocation = setting("place.useLocation", true)
     val cityName = setting("place.city", City.tashkent.name)
 
+    private val historyFile = java.io.File(app.filesDir, "sensor-history.csv")
+    private val history = SensorHistory(runCatching { historyFile.readText() }.getOrDefault(""))
+    private val _history = MutableStateFlow(history.points)
+    /** Sensor readings of the last 24 h as (epochSeconds, value). */
+    val sensorHistory: StateFlow<List<Pair<Long, Int>>> = _history
+
+    private var alerted = false
     private val sensorGate = AlertGate(10 * 60_000L)
     private val cityGate = AlertGate(6 * 3600_000L)
     private var lastAttempt = 0L
@@ -134,6 +141,15 @@ class AppModel(private val app: Application) {
             val demo = if (sensor.state.value == SensorManager.State.Demo) "Demo: " else ""
             notifier.send("sensor", "${demo}Bad air around you",
                 "Sensor reads $value, above $limit. Put on an FFP2/N95 mask and move to fresh air.")
+            alerted = true
+        } else if (alerted && value < limit - 30) {
+            alerted = false
+            if (sensorAlerts.value) notifier.send("sensor-clear", "Air is clean again",
+                "Sensor reads $value. You can take the mask off.")
+        }
+        if (sensor.state.value != SensorManager.State.Demo && history.add(System.currentTimeMillis() / 1000, value)) {
+            _history.value = history.points
+            scope.launch(Dispatchers.IO) { runCatching { historyFile.writeText(history.encode()) } }
         }
         // Sensor data keeps the app awake in the background, so use it to keep city data fresh too.
         refreshIfStale()

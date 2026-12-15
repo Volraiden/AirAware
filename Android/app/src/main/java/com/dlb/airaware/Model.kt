@@ -136,6 +136,7 @@ class Smoother {
     }
 
     val ready get() = recent.size >= 3
+    val average get() = if (recent.isEmpty()) 0 else recent.sum() / recent.size
     fun clear() = recent.clear()
 }
 
@@ -181,3 +182,33 @@ class CityReading(val city: City, val aqi: Int, val pm25: Double?) {
 }
 
 fun display(value: Double?) = value?.let { Math.round(it).toString() } ?: "–"
+
+/** What a healthy MQ-135 reads in clean air, roughly. Calibration shifts readings so clean air lands here. */
+const val CLEAN_AIR = 150
+
+/** Shifts a raw reading so the baseline measured in clean air maps to [CLEAN_AIR]. No baseline: unchanged. */
+fun calibrated(raw: Int, baseline: Int?): Int =
+    if (baseline == null) raw else (raw - baseline + CLEAN_AIR).coerceIn(0, 1023)
+
+/** Sensor readings of the last 24 h, at most one per minute, as "epochSeconds,value" lines. */
+class SensorHistory(text: String = "") {
+    private val samples = ArrayDeque<Pair<Long, Int>>()
+    val points: List<Pair<Long, Int>> get() = samples.toList()
+
+    init {
+        for (line in text.lines()) {
+            val (t, v) = line.split(",").takeIf { it.size == 2 } ?: continue
+            samples += (t.toLongOrNull() ?: continue) to (v.toIntOrNull() ?: continue)
+        }
+    }
+
+    /** Returns true when the sample was kept. */
+    fun add(nowSeconds: Long, value: Int): Boolean {
+        if (samples.isNotEmpty() && nowSeconds - samples.last().first < 60) return false
+        samples += nowSeconds to value
+        while (samples.isNotEmpty() && nowSeconds - samples.first().first > 24 * 3600) samples.removeFirst()
+        return true
+    }
+
+    fun encode() = samples.joinToString("\n") { "${it.first},${it.second}" }
+}

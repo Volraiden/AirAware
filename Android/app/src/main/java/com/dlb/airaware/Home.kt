@@ -73,6 +73,7 @@ fun HomeScreen(model: AppModel) {
 
             SensorCard(model)
             MetricsGrid(air)
+            SensorTrendCard(model)
             TrendCard(air?.trend.orEmpty())
 
             air?.let {
@@ -259,6 +260,45 @@ fun TrendCard(points: List<TrendPoint>) {
                 Text(fmt.format(Instant.ofEpochSecond(it.epochSeconds)), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+@Composable
+fun SensorTrendCard(model: AppModel) {
+    val points by model.sensorHistory.collectAsState()
+    val limit by model.sensorLimit.state.collectAsState()
+    if (points.size < 2) return
+    AppCard {
+        Text("Your sensor, last 24 hours", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(12.dp))
+        val brand = MaterialTheme.colorScheme.primary
+        val grid = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+        val red = AirLevel.Unhealthy.color
+        val top = max(points.maxOf { it.second }, limit).toFloat() * 1.05f
+        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+            val t0 = points.first().first
+            val span = max(points.last().first - t0, 1L).toFloat()
+            fun y(v: Int) = size.height - min(v.toFloat(), top) / top * size.height
+            drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height))
+            drawLine(red.copy(alpha = 0.6f), Offset(0f, y(limit)), Offset(size.width, y(limit)),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12f, 10f)))
+            val line = Path().apply {
+                points.forEachIndexed { i, p ->
+                    val x = (p.first - t0) / span * size.width
+                    if (i == 0) moveTo(x, y(p.second)) else lineTo(x, y(p.second))
+                }
+            }
+            drawPath(line, brand, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+        }
+        val fmt = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(fmt.format(Instant.ofEpochSecond(points.first().first)), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("dashed line = alert limit", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(fmt.format(Instant.ofEpochSecond(points.last().first)), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

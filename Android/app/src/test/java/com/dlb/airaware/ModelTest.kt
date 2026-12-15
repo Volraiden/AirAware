@@ -106,4 +106,25 @@ class ModelTest {
         assertEquals(listOf("Tashkent", "Bukhara"), r.map { it.city.name })
         assertEquals(181, r[1].aqi)
     }
+
+    @Test
+    fun calibrationShiftsCleanAirToNominal() {
+        assertEquals(300, calibrated(300, null))
+        assertEquals(CLEAN_AIR, calibrated(220, 220))
+        assertEquals(CLEAN_AIR + 180, calibrated(400, 220))
+        assertEquals(0, calibrated(10, 220))
+        assertEquals(1023, calibrated(1023, 0))
+    }
+
+    @Test
+    fun historyKeepsOnePerMinuteAnd24Hours() {
+        val h = SensorHistory()
+        assertTrue(h.add(0, 100))
+        assertFalse(h.add(30, 101))
+        assertTrue(h.add(60, 102))
+        assertTrue(h.add(24 * 3600 + 30, 103))
+        assertEquals(listOf(60L to 102, 24 * 3600L + 30 to 103), h.points)
+        assertEquals(h.points, SensorHistory(h.encode()).points)
+        assertEquals(emptyList<Pair<Long, Int>>(), SensorHistory("junk\n1,x").points)
+    }
 }
