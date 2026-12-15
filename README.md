@@ -29,3 +29,16 @@ The Arduino sends one line per second: `AQ:412`, or `WARM:60` while warming up.
 - Sensor alerts work in the background while the sensor stays connected, but not if you swipe the app closed.
 - City alerts are checked when the app refreshes.
 - Open-Meteo is free for non-commercial use only.
+
+## Android
+
+Kotlin + Jetpack Compose app in `Android/` with the same four tabs as iOS: Home, Advice, Map, Settings. It alerts when the sensor reads above 400 (default, adjustable) and when city AQI is above 150.
+
+- **Build:** open `Android/` in Android Studio, or `cd Android && ./gradlew assembleDebug` (JDK 17+). Tests: `./gradlew :app:testDebugUnitTest`. minSdk 26.
+- **Sensor:** unlike iOS, Android works with the **HC-05** as is. Pair it in system Bluetooth settings first (PIN 1234 or 0000). An **HM-10** (BLE) also works. The app reads lines like `AQ:412` / `WARM:60`.
+- **Background:** while a sensor is connected a foreground service keeps alerts running.
+- **Data:** Open-Meteo (free, no key). The map is drawn in-app, so no Maps key is needed.
+- **Calibration:** Settings → *Calibrate in clean air* (sensor connected, outdoors, a few minutes after power-on). The app remembers the baseline and shifts readings so clean air reads about 150; the Arduino sketch is unchanged.
+- **History:** the sensor card is joined by a 24 h graph of your own readings (one per minute, stored on the phone), with the alert limit dashed.
+- **"Air is clean again"** notification after an alert, once the reading drops 30 below the limit.
+- **No hardware?** Settings → Demo sensor.
