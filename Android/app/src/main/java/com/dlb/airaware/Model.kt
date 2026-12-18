@@ -101,7 +101,9 @@ sealed interface SensorLine {
 fun parseSensorLine(raw: String): SensorLine? {
     val line = raw.trim().uppercase()
     if (line.startsWith("WARM")) return SensorLine.Warming
-    val number = line.removePrefix("AQ:").toIntOrNull() ?: return null
+    // Also accepts the team's fseproject4.ino format: "Raw: 893 | V: 4.36 V | BAD AIR"
+    val number = (if (line.startsWith("RAW:")) line.removePrefix("RAW:").substringBefore('|') else line.removePrefix("AQ:"))
+        .trim().toIntOrNull() ?: return null
     return if (number in 0..1023) SensorLine.Reading(number) else null
 }
 

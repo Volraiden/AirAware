@@ -47,6 +47,7 @@ class ModelTest {
         assertEquals(SensorLine.Reading(412), parseSensorLine("AQ:412"))
         assertEquals(SensorLine.Reading(412), parseSensorLine(" aq:412 \r"))
         assertEquals(SensorLine.Reading(7), parseSensorLine("7"))
+        assertEquals(SensorLine.Reading(893), parseSensorLine("Raw: 893 | V: 4.36 V | BAD AIR"))
         assertEquals(SensorLine.Warming, parseSensorLine("WARM:60"))
         assertNull(parseSensorLine("AQ:1024"))
         assertNull(parseSensorLine("AQ:-1"))
